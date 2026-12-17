@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Preis &amp; Bild Scanner</title>
+    <style>
+        /* =====================================================================
+           1. DESIGN-TOKENS & DYNAMISCH RESPONSIVES SYSTEM
+           ===================================================================== */
+        :root {
+            --bg-canvas: #090d16;
+            --bg-card: #111827;
+            --bg-card-subtle: #172033;
+            --bg-field: #070b12;
+            --border-subtle: rgba(148, 163, 184, 0.16);
+            --border-strong: rgba(148, 163, 184, 0.28);
+
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+
+            --accent: #f59e0b;
+            --accent-bright: #fbbf24;
+            --accent-ink: #171105;
+            --accent-soft: rgba(245, 158, 11, 0.14);
+
+            --secondary-accent: #38bdf8;
+            --secondary-soft: rgba(56, 189, 248, 0.14);
+            --danger: #f43f5e;
+
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 22px;
+            --radius-pill: 9999px;
+
+            --pad-outer: clamp(0.75rem, 2.8vw, 1.75rem);
+            --pad-card: clamp(0.85rem, 2.4vw, 1.45rem);
+            --gap-main: clamp(0.75rem, 2vw, 1.25rem);
+            --shadow-soft: 0 16px 38px -16px rgba(0, 0, 0, 0.65);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-canvas: #f1f5f9;
+                --bg-card: #ffffff;
+                --bg-card-subtle: #f8fafc;
+                --bg-field: #f1f5f9;
+                --border-subtle: rgba(15, 23, 42, 0.12);
+                --border-strong: rgba(15, 23, 42, 0.22);
+
+                --text-primary: #0f172a;
+                --text-secondary: #475569;
+                --text-muted: #64748b;
+
+                --accent: #d97706;
+                --accent-bright: #f59e0b;
+                --accent-ink: #ffffff;
+                --accent-soft: rgba(217, 119, 6, 0.12);
+
+                --secondary-accent: #0284c7;
+                --secondary-soft: rgba(2, 132, 199, 0.11);
+
+                --shadow-soft: 0 14px 32px -16px rgba(15, 23, 42, 0.14);
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+            min-height: 100svh;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            min-height: 100dvh;
+            min-height: 100svh;
+            line-height: 1.45;
+            padding:
+                max(var(--pad-outer), env(safe-area-inset-top))
+                max(var(--pad-outer), env(safe-area-inset-right))
+                max(var(--pad-outer), env(safe-area-inset-bottom))
+                max(var(--pad-outer), env(safe-area-inset-left));
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* =====================================================================
+           2. LAYOUT-STRUKTUR & RESPONSIVE ANPASSUNG
+           ===================================================================== */
+        .app-container {
+            width: 100%;
+            max-width: 860px;
+            margin: 0 auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: var(--gap-main);
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            min-width: 0;
+        }
+
+        .brand-icon {
+            width: clamp(2.35rem, 4.5vw, 2.75rem);
+            height: clamp(2.35rem, 4.5vw, 2.75rem);
+            border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+            color: var(--accent-ink);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            box-shadow: 0 8px 20px -6px rgba(245, 158, 11, 0.45);
+        }
+
+        .app-title {
+            font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+            font-weight: 850;
+            letter-spacing: -0.025em;
+            line-height: 1.15;
+        }
+
+        .app-subtitle {
+            font-size: clamp(0.76rem, 1.4vw, 0.88rem);
+            color: var(--text-secondary);
+        }
+
+        .mode-pill {
+            font-size: clamp(0.72rem, 1.3vw, 0.8rem);
+            font-weight: 700;
+            color: var(--secondary-accent);
+            background: var(--secondary-soft);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            padding: 0.35rem 0.7rem;
+            border-radius: var(--radius-pill);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--pad-card);
+            box-shadow: var(--shadow-soft);
+            display: flex;
+            flex-direction: column;
+            gap: var(--gap-main);
+        }
+
+        .view-section {
+            display: none;
+        }
+
+        .view-section.is-active {
+            display: flex;
+            flex-direction: column;
+            gap: var(--gap-main);
+        }
+
+        /* =====================================================================
+           3. SCANNER-BEREICH (KAMERA, UPLOAD, BEGRIFF & DEMO-OBJEKTE)
+           ===================================================================== */
+        .stage-frame {
+            position: relative;
+            width: 100%;
+            height: clamp(210px, 34dvh, 330px);
+            min-height: 200px;
+            background: var(--bg-field);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #camera-stream {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        #camera-stream.is-visible {
+            display: block;
+        }
+
+        #preview-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        #preview-canvas.is-visible {
+            display: block;
+        }
+
+        .stage-placeholder {
+            padding: 1rem;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: clamp(0.84rem, 1.5vw, 0.95rem);
+            max-width: 34ch;
+        }
+
+        .stage-placeholder.is-hidden {
+            display: none;
+        }
+
+        .scan-reticle {
+            position: absolute;
+            inset: clamp(14%, 18%, 22%);
+            border: 2px dashed rgba(251, 191, 36, 0.75);
+            border-radius: var(--radius-md);
+            pointer-events: none;
+            display: none;
+            box-shadow: 0 0 0 999px rgba(7, 11, 18, 0.35);
+        }
+
+        .scan-reticle.is-visible {
+            display: block;
+        }
+
+        .action-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+        }
+
+        .btn {
+            appearance: none;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-card-subtle);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.62rem 0.95rem;
+            font-size: clamp(0.84rem, 1.5vw, 0.95rem);
+            font-weight: 750;
+            cursor: pointer;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.42rem;
+            transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+            flex: 1 1 auto;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-bright), var(--accent));
+            border-color: transparent;
+            color: var(--accent-ink);
+        }
+
+        .btn-danger {
+            background: rgba(244, 63, 94, 0.16);
+            border-color: rgba(244, 63, 94, 0.45);
+            color: #fda4af;
+        }
+
+        @media (prefers-color-scheme: light) {
+            .btn-danger {
+                color: #be123c;
+            }
+        }
+
+        .term-form {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .term-input {
+            flex: 1;
+            min-width: 0;
+            min-height: 44px;
+            background: var(--bg-field);
+            border: 1px solid var(--border-strong);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.6rem 0.8rem;
+            font-size: clamp(0.9rem, 1.6vw, 1rem);
+            font-weight: 600;
+            outline: none;
+        }
+
+        .term-input:focus {
+            border-color: var(--accent-bright);
+        }
+
+        .demo-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+
+        @media (min-width: 540px) {
+            .demo-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .demo-chip {
+            appearance: none;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-card-subtle);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.55rem 0.7rem;
+            font-size: clamp(0.82rem, 1.4vw, 0.9rem);
+            font-weight: 700;
+            cursor: pointer;
+            min-height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            transition: border-color 0.14s ease, background 0.14s ease;
+        }
+
+        .demo-chip:hover,
+        .demo-chip:focus-visible {
+            border-color: var(--accent-bright);
+            background: var(--accent-soft);
+            outline: none;
+        }
+
+        .hint-note {
+            font-size: clamp(0.75rem, 1.3vw, 0.83rem);
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .status-alert {
+            font-size: clamp(0.8rem, 1.4vw, 0.88rem);
+            color: #fda4af;
+            background: rgba(244, 63, 94, 0.12);
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            border-radius: var(--radius-sm);
+            padding: 0.55rem 0.75rem;
+            display: none;
+        }
+
+        @media (prefers-color-scheme: light) {
+            .status-alert {
+                color: #be123c;
+            }
+        }
+
+        .status-alert.is-visible {
+            display: block;
+        }
+
+        /* =====================================================================
+           4. FOKUS-ERGEBNISKARTE (AUSSCHLIESSLICH PREIS & VERGLEICHSBILD)
+           ===================================================================== */
+        .price-focus-box {
+            background: var(--accent-soft);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            border-radius: var(--radius-md);
+            padding: clamp(0.9rem, 2.4vw, 1.35rem);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .price-main {
+            font-size: clamp(2rem, 6.5vw, 3.1rem);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1.05;
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .price-meta {
+            font-size: clamp(0.76rem, 1.35vw, 0.85rem);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: var(--gap-main);
+        }
+
+        @media (min-width: 600px) {
+            .comparison-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .compare-slot {
+            background: var(--bg-field);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0.65rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .compare-tag {
+            font-size: clamp(0.7rem, 1.2vw, 0.78rem);
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        .compare-canvas {
+            width: 100%;
+            height: clamp(165px, 26dvh, 230px);
+            border-radius: var(--radius-sm);
+            display: block;
+            background: var(--bg-card-subtle);
+        }
+
+        .result-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+        }
+
+        .web-search-link {
+            font-size: clamp(0.78rem, 1.35vw, 0.86rem);
+            font-weight: 700;
+            color: var(--secondary-accent);
+            text-decoration: none;
+            padding: 0.45rem 0.7rem;
+            border-radius: var(--radius-sm);
+            background: var(--secondary-soft);
+            min-height: 40px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .web-search-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="brand-box">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+                        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+                        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+                        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="app-title">Preis &amp; Bild Scanner</h1>
+                    <p class="app-subtitle">Scannen, Preis prüfen &amp; Bild vergleichen</p>
+                </div>
+            </div>
+            <span class="mode-pill">Demo-Modus</span>
+        </header>
+
+        <!-- ===================================================================
+             ANSICHT 1: SCANNER (KAMERA, UPLOAD, BEGRIFF & DEMO-OBJEKTE)
+             =================================================================== -->
+        <section id="scanner-view" class="view-section is-active" aria-label="Objekt scannen oder wählen">
+            <div class="card">
+                <div class="stage-frame">
+                    <video id="camera-stream" playsinline autoplay muted></video>
+                    <canvas id="preview-canvas" width="640" height="400"></canvas>
+                    <div id="scan-reticle" class="scan-reticle" aria-hidden="true"></div>
+                    <p id="stage-placeholder" class="stage-placeholder">
+                        Starte die Kamera, lade ein Foto hoch oder wähle ein Demo-Objekt bzw. einen Begriff.
+                    </p>
+                </div>
+
+                <div class="action-row">
+                    <button type="button" id="start-cam-btn" class="btn btn-primary">📷 Kamera starten</button>
+                    <button type="button" id="snap-photo-btn" class="btn btn-primary" style="display:none;">📸 Foto aufnehmen</button>
+                    <button type="button" id="stop-cam-btn" class="btn btn-danger" style="display:none;">⏹ Kamera aus</button>
+                    <button type="button" id="upload-file-btn" class="btn">📁 Bild wählen</button>
+                    <input type="file" id="file-input" accept="image/*" style="display:none;" />
+                </div>
+
+                <form id="term-form" class="term-form">
+                    <label for="term-input" style="position:absolute;width:1px;height:1px;overflow:hidden;">Suchbegriff oder Objektname</label>
+                    <input
+                        id="term-input"
+                        type="text"
+                        class="term-input"
+                        placeholder="Begriff eingeben (z. B. Kaffeetasse, Sneaker)..."
+                        autocomplete="off"
+                    />
+                    <button type="submit" class="btn btn-primary" style="flex:0 0 auto;">Suchen</button>
+                </form>
+
+                <div class="demo-grid" role="group" aria-label="Schnelle Demo-Objekte">
+                    <button type="button" class="demo-chip" data-demo="cup">☕ Kaffeetasse</button>
+                    <button type="button" class="demo-chip" data-demo="headphones">🎧 Kopfhörer</button>
+                    <button type="button" class="demo-chip" data-demo="sneaker">👟 Sneaker</button>
+                    <button type="button" class="demo-chip" data-demo="book">📘 Buch</button>
+                </div>
+
+                <div id="scanner-alert" class="status-alert" role="alert"></div>
+
+                <p class="hint-note">
+                    Hinweis zum Demo-Modus: Da diese Web-App rein im Browser ohne eigenes Backend oder kostenpflichtige Visual-/Shopping-API läuft, werden Richtpreise und Vergleichsbilder lokal simuliert. Für echte Live-Preise im Web kannst du nach dem Scannen direkt die Web-Suche öffnen.
+                </p>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             ANSICHT 2: FOKUS-ERGEBNISKARTE (NUR PREIS + VERGLEICHSBILD)
+             =================================================================== -->
+        <section id="result-view" class="view-section" aria-label="Scan-Ergebnis">
+            <div class="card">
+                <div class="price-focus-box">
+                    <div id="result-price" class="price-main">14,90 €</div>
+                    <div id="result-price-meta" class="price-meta">Richtpreis: 12–19 € · Demo-Vergleich</div>
+                </div>
+
+                <div class="comparison-grid">
+                    <div class="compare-slot">
+                        <span class="compare-tag">Dein Scan / Bild</span>
+                        <canvas id="scan-compare-canvas" class="compare-canvas" width="440" height="300"></canvas>
+                    </div>
+                    <div class="compare-slot">
+                        <span class="compare-tag">Vergleichsbild</span>
+                        <canvas id="ref-compare-canvas" class="compare-canvas" width="440" height="300"></canvas>
+                    </div>
+                </div>
+
+                <div class="result-footer">
+                    <button type="button" id="rescan-btn" class="btn btn-primary">↻ Neu scannen</button>
+                    <a id="external-search-link" href="#" target="_blank" rel="noopener noreferrer" class="web-search-link">
+                        ↗ Live-Websuche öffnen
+                    </a>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. OBJEKT-DATEN & PREIS-SIMULATION
+           ===================================================================== */
+        const DEMO_CATALOG = {
+            cup: {
+                key: 'cup',
+                label: 'Kaffeetasse',
+                price: '12,90 €',
+                range: '9–18 €',
+                accent: '#f59e0b',
+                secondary: '#38bdf8'
+            },
+            headphones: {
+                key: 'headphones',
+                label: 'Kopfhörer',
+                price: '79,00 €',
+                range: '59–129 €',
+                accent: '#38bdf8',
+                secondary: '#818cf8'
+            },
+            sneaker: {
+                key: 'sneaker',
+                label: 'Sneaker',
+                price: '89,95 €',
+                range: '69–129 €',
+                accent: '#10b981',
+                secondary: '#f59e0b'
+            },
+            book: {
+                key: 'book',
+                label: 'Buch',
+                price: '16,50 €',
+                range: '12–24 €',
+                accent: '#818cf8',
+                secondary: '#f59e0b'
+            }
+        };
+
+        function hashText(str) {
+            let h = 2166136261;
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return h >>> 0;
+        }
+
+        function matchDemoKey(text) {
+            const low = (text || '').toLowerCase();
+            if (low.includes('tasse') || low.includes('kaffee') || low.includes('cup') || low.includes('mug')) return 'cup';
+            if (low.includes('kopf') || low.includes('head') || low.includes('audio') || low.includes('airpod')) return 'headphones';
+            if (low.includes('schuh') || low.includes('sneaker') || low.includes('shoe') || low.includes('turn')) return 'sneaker';
+            if (low.includes('buch') || low.includes('book') || low.includes('roman') || low.includes('taschen')) return 'book';
+            return null;
+        }
+
+        function buildPricingForQuery(queryText, pixelSignature = 0) {
+            const clean = (queryText || '').trim() || 'Gescanntes Objekt';
+            const demoKey = matchDemoKey(clean);
+            if (demoKey && DEMO_CATALOG[demoKey]) {
+                const item = DEMO_CATALOG[demoKey];
+                return {
+                    query: clean,
+                    shape: item.key,
+                    priceText: item.price,
+                    metaText: `Richtpreis: ${item.range} · Demo-Vergleich`,
+                    primaryColor: item.accent,
+                    secondaryColor: item.secondary
+                };
+            }
+
+            const seed = hashText(`${clean.toLowerCase()}|${pixelSignature}`);
+            const euros = 9 + (seed % 115);
+            const centsList = ['00', '49', '90', '95'];
+            const cents = centsList[seed % centsList.length];
+            const lowBound = Math.max(5, euros - 4 - (seed % 5));
+            const highBound = euros + 8 + ((seed >>> 4) % 14);
+
+            const shapes = ['cup', 'headphones', 'sneaker', 'book'];
+            const palette = ['#f59e0b', '#38bdf8', '#10b981', '#818cf8'];
+
+            return {
+                query: clean,
+                shape: shapes[seed % shapes.length],
+                priceText: `${euros},${cents} €`,
+                metaText: `Richtpreis: ${lowBound}–${highBound} € · Demo-Simulation`,
+                primaryColor: palette[seed % palette.length],
+                secondaryColor: palette[(seed + 1) % palette.length]
+            };
+        }
+
+        /* =====================================================================
+           2. GRAFIK-RENDERING FÜR SCAN-BILD & VERGLEICHSBILD (CANVAS)
+           ===================================================================== */
+        function drawScanSourceCanvas(canvas, sourceImgOrCanvas, fallbackLabel, accentColor) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, w, h);
+
+            if (sourceImgOrCanvas) {
+                const sw = sourceImgOrCanvas.videoWidth || sourceImgOrCanvas.naturalWidth || sourceImgOrCanvas.width;
+                const sh = sourceImgOrCanvas.videoHeight || sourceImgOrCanvas.naturalHeight || sourceImgOrCanvas.height;
+                if (sw > 0 && sh > 0) {
+                    const scale = Math.min(w / sw, h / sh);
+                    const dw = sw * scale;
+                    const dh = sh * scale;
+                    ctx.drawImage(sourceImgOrCanvas, (w - dw) / 2, (h - dh) / 2, dw, dh);
+                    return;
+                }
+            }
+
+            // Klares Platzhalter-Motiv bei reiner Text-/Begriffssuche
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, w - 48, h - 48);
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(fallbackLabel.slice(0, 22), w / 2, h / 2 - 6);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.fillText('Scan-Vorschau', w / 2, h / 2 + 22);
+        }
+
+        function drawComparisonReferenceCanvas(canvas, spec) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#131c31');
+            grad.addColorStop(1, '#0b101d');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Dezentes Raster im Hintergrund
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+            ctx.lineWidth = 1;
+            for (let x = 28; x < w; x += 36) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            for (let y = 28; y < h; y += 36) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            const cx = w / 2;
+            const cy = h / 2;
+            ctx.save();
+            ctx.strokeStyle = spec.primaryColor;
+            ctx.fillStyle = spec.primaryColor;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (spec.shape === 'cup') {
+                // Tasse + Henkel + Dampf
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+                ctx.beginPath();
+                ctx.roundRect(cx - 56, cy - 28, 102, 74, [8, 8, 28, 28]);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(cx + 50, cy + 6, 22, -Math.PI / 2, Math.PI / 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = spec.secondaryColor;
+                ctx.lineWidth = 2.5;
+                for (const dx of [-24, 0, 24]) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + dx, cy - 42);
+                    ctx.quadraticCurveTo(cx + dx + 8, cy - 58, cx + dx, cy - 72);
+                    ctx.stroke();
+                }
+            } else if (spec.shape === 'headphones') {
+                // Bügel + zwei Ohrmuscheln
+                ctx.beginPath();
+                ctx.arc(cx, cy - 8, 56, Math.PI, 0);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                ctx.beginPath();
+                ctx.roundRect(cx - 68, cy - 12, 24, 54, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.roundRect(cx + 44, cy - 12, 24, 54, 10);
+                ctx.fill();
+                ctx.stroke();
+            } else if (spec.shape === 'sneaker') {
+                // Stilisierter Sneaker-Umriss + Sohle
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+                ctx.beginPath();
+                ctx.moveTo(cx - 76, cy + 28);
+                ctx.lineTo(cx + 78, cy + 28);
+                ctx.lineTo(cx + 78, cy + 12);
+                ctx.quadraticCurveTo(cx + 32, cy + 8, cx + 10, cy - 26);
+                ctx.lineTo(cx - 24, cy - 14);
+                ctx.lineTo(cx - 46, cy - 34);
+                ctx.lineTo(cx - 76, cy - 24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.strokeStyle = spec.secondaryColor;
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(cx - 78, cy + 36);
+                ctx.lineTo(cx + 80, cy + 36);
+                ctx.stroke();
+            } else {
+                // Buch mit Buchrücken & Seiten
+                ctx.fillStyle = 'rgba(129, 140, 248, 0.2)';
+                ctx.beginPath();
+                ctx.roundRect(cx - 54, cy - 58, 108, 116, 8);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.strokeStyle = spec.secondaryColor;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(cx - 34, cy - 58);
+                ctx.lineTo(cx - 34, cy + 58);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        /* =====================================================================
+           3. KAMERA-STREAM, DATEI-UPLOAD & FOKUS-ERGEBNISSTEUERUNG
+           ===================================================================== */
+        const scannerView = document.getElementById('scanner-view');
+        const resultView = document.getElementById('result-view');
+
+        const cameraStreamEl = document.getElementById('camera-stream');
+        const previewCanvasEl = document.getElementById('preview-canvas');
+        const scanReticleEl = document.getElementById('scan-reticle');
+        const stagePlaceholderEl = document.getElementById('stage-placeholder');
+
+        const startCamBtn = document.getElementById('start-cam-btn');
+        const snapPhotoBtn = document.getElementById('snap-photo-btn');
+        const stopCamBtn = document.getElementById('stop-cam-btn');
+        const uploadFileBtn = document.getElementById('upload-file-btn');
+        const fileInputEl = document.getElementById('file-input');
+
+        const termFormEl = document.getElementById('term-form');
+        const termInputEl = document.getElementById('term-input');
+        const scannerAlertEl = document.getElementById('scanner-alert');
+
+        const resultPriceEl = document.getElementById('result-price');
+        const resultPriceMetaEl = document.getElementById('result-price-meta');
+        const scanCompareCanvasEl = document.getElementById('scan-compare-canvas');
+        const refCompareCanvasEl = document.getElementById('ref-compare-canvas');
+        const rescanBtn = document.getElementById('rescan-btn');
+        const externalSearchLinkEl = document.getElementById('external-search-link');
+
+        let activeStream = null;
+        let capturedSourceEl = null;
+
+        function showAlert(msg) {
+            scannerAlertEl.textContent = msg;
+            scannerAlertEl.classList.add('is-visible');
+        }
+
+        function clearAlert() {
+            scannerAlertEl.textContent = '';
+            scannerAlertEl.classList.remove('is-visible');
+        }
+
+        function stopCameraStream() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+                activeStream = null;
+            }
+            cameraStreamEl.srcObject = null;
+            cameraStreamEl.classList.remove('is-visible');
+            scanReticleEl.classList.remove('is-visible');
+            startCamBtn.style.display = '';
+            snapPhotoBtn.style.display = 'none';
+            stopCamBtn.style.display = 'none';
+        }
+
+        async function startCamera() {
+            clearAlert();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showAlert('Kamera wird in diesem Browser nicht unterstützt. Bitte nutze „Bild wählen“ oder einen Begriff.');
+                return;
+            }
+
+            try {
+                let stream = null;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                } catch (_) {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: false
+                    });
+                }
+
+                activeStream = stream;
+                cameraStreamEl.srcObject = stream;
+                await cameraStreamEl.play();
+
+                previewCanvasEl.classList.remove('is-visible');
+                stagePlaceholderEl.classList.add('is-hidden');
+                cameraStreamEl.classList.add('is-visible');
+                scanReticleEl.classList.add('is-visible');
+
+                startCamBtn.style.display = 'none';
+                snapPhotoBtn.style.display = '';
+                stopCamBtn.style.display = '';
+            } catch (err) {
+                showAlert('Kamerazugriff nicht erlaubt oder nicht verfügbar. Du kannst stattdessen ein Bild hochladen oder ein Demo-Objekt wählen.');
+            }
+        }
+
+        function computeCanvasSignature(canvas) {
+            try {
+                const ctx = canvas.getContext('2d');
+                const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                let sum = 0;
+                for (let i = 0; i < data.length; i += 64) {
+                    sum = (sum + data[i] * 3 + data[i + 1] * 5 + data[i + 2] * 7) % 1000000007;
+                }
+                return sum;
+            } catch (_) {
+                return 42;
+            }
+        }
+
+        function openResultView(queryLabel, sourceDrawable) {
+            stopCameraStream();
+            const sig = sourceDrawable ? computeCanvasSignature(previewCanvasEl) : 0;
+            const spec = buildPricingForQuery(queryLabel, sig);
+
+            resultPriceEl.textContent = spec.priceText;
+            resultPriceMetaEl.textContent = spec.metaText;
+
+            drawScanSourceCanvas(scanCompareCanvasEl, sourceDrawable, spec.query, spec.primaryColor);
+            drawComparisonReferenceCanvas(refCompareCanvasEl, spec);
+
+            const encodedQuery = encodeURIComponent(`${spec.query} preis`);
+            externalSearchLinkEl.href = `https://www.google.com/search?tbm=shop&q=${encodedQuery}`;
+
+            scannerView.classList.remove('is-active');
+            resultView.classList.add('is-active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function returnToScannerView() {
+            resultView.classList.remove('is-active');
+            scannerView.classList.add('is-active');
+            clearAlert();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Kamera-Buttons
+        startCamBtn.addEventListener('click', startCamera);
+        stopCamBtn.addEventListener('click', () => {
+            stopCameraStream();
+            if (!capturedSourceEl) {
+                stagePlaceholderEl.classList.remove('is-hidden');
+            }
+        });
+
+        snapPhotoBtn.addEventListener('click', () => {
+            if (!activeStream || cameraStreamEl.readyState < 2) {
+                showAlert('Kamera ist noch nicht bereit.');
+                return;
+            }
+            const ctx = previewCanvasEl.getContext('2d');
+            const cw = previewCanvasEl.width;
+            const ch = previewCanvasEl.height;
+            const vw = cameraStreamEl.videoWidth || cw;
+            const vh = cameraStreamEl.videoHeight || ch;
+            const scale = Math.max(cw / vw, ch / vh);
+            const dw = vw * scale;
+            const dh = vh * scale;
+
+            ctx.fillStyle = '#070b12';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(cameraStreamEl, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+
+            const snapCopy = document.createElement('canvas');
+            snapCopy.width = cw;
+            snapCopy.height = ch;
+            snapCopy.getContext('2d').drawImage(previewCanvasEl, 0, 0);
+            capturedSourceEl = snapCopy;
+
+            const typed = termInputEl.value.trim();
+            openResultView(typed || 'Kamera-Scan', capturedSourceEl);
+        });
+
+        // Bild-Upload
+        uploadFileBtn.addEventListener('click', () => {
+            clearAlert();
+            fileInputEl.click();
+        });
+
+        fileInputEl.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const ctx = previewCanvasEl.getContext('2d');
+                    const cw = previewCanvasEl.width;
+                    const ch = previewCanvasEl.height;
+                    const scale = Math.min(cw / img.width, ch / img.height);
+                    const dw = img.width * scale;
+                    const dh = img.height * scale;
+
+                    ctx.fillStyle = '#070b12';
+                    ctx.fillRect(0, 0, cw, ch);
+                    ctx.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+
+                    stagePlaceholderEl.classList.add('is-hidden');
+                    previewCanvasEl.classList.add('is-visible');
+                    capturedSourceEl = img;
+
+                    const baseName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim();
+                    const chosenLabel = termInputEl.value.trim() || baseName || 'Hochgeladenes Bild';
+                    openResultView(chosenLabel, capturedSourceEl);
+                };
+                img.onerror = () => showAlert('Bilddatei konnte nicht geladen werden.');
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Begriff-Suche
+        termFormEl.addEventListener('submit', (e) => {
+            e.preventDefault();
+            clearAlert();
+            const val = termInputEl.value.trim();
+            if (!val) {
+                showAlert('Bitte gib einen kurzen Begriff ein oder wähle ein Demo-Objekt.');
+                return;
+            }
+            openResultView(val, capturedSourceEl);
+        });
+
+        // Demo-Objekte
+        document.querySelectorAll('.demo-chip[data-demo]').forEach(chip => {
+            chip.addEventListener('click', () => {
+                clearAlert();
+                const demoKey = chip.dataset.demo;
+                const demo = DEMO_CATALOG[demoKey];
+                if (!demo) return;
+
+                const refCanvas = document.createElement('canvas');
+                refCanvas.width = 440;
+                refCanvas.height = 300;
+                drawComparisonReferenceCanvas(refCanvas, {
+                    shape: demo.key,
+                    primaryColor: demo.accent,
+                    secondaryColor: demo.secondary
+                });
+
+                const ctx = previewCanvasEl.getContext('2d');
+                ctx.drawImage(refCanvas, 0, 0, previewCanvasEl.width, previewCanvasEl.height);
+                stagePlaceholderEl.classList.add('is-hidden');
+                previewCanvasEl.classList.add('is-visible');
+                capturedSourceEl = refCanvas;
+
+                openResultView(demo.label, capturedSourceEl);
+            });
+        });
+
+        // Zurück zu Neu scannen
+        rescanBtn.addEventListener('click', returnToScannerView);
+
+        window.addEventListener('beforeunload', stopCameraStream);
+    </script>
+</body>
+</html>
